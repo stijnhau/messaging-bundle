@@ -1,0 +1,42 @@
+{
+    "name": "stijnhau/messaging-bundle",
+    "description": "Private messages between users for Symfony apps: inbox, sent box, read state, per-side deletion and moderation.",
+    "keywords": ["symfony", "bundle", "messages", "private messages", "inbox", "doctrine"],
+    "homepage": "https://github.com/stijnhau/messaging-bundle",
+    "type": "symfony-bundle",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.4",
+        "doctrine/doctrine-bundle": "^3.4",
+        "doctrine/orm": "^3.8",
+        "psr/clock": "^1.0",
+        "psr/event-dispatcher": "^1.0",
+        "symfony/clock": "^8.1",
+        "symfony/config": "^8.1",
+        "symfony/dependency-injection": "^8.1",
+        "symfony/framework-bundle": "^8.1",
+        "symfony/html-sanitizer": "^8.1",
+        "symfony/http-kernel": "^8.1",
+        "symfony/translation-contracts": "^3.5"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.4",
+        "symfony/event-dispatcher": "^8.1",
+        "symfony/translation": "^8.1",
+        "symfony/yaml": "^8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Stijnhau\\MessagingBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Stijnhau\\MessagingBundle\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

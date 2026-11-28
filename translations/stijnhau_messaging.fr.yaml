@@ -1,0 +1,7 @@
+error:
+  to_self: 'Vous ne pouvez pas vous envoyer un message.'
+  empty_fields: 'Indiquez un sujet et un message.'
+  subject_too_long: 'Ce sujet est trop long.'
+  body_too_long: 'Ce message est trop long.'
+  sending_too_fast: 'Vous envoyez des messages trop vite. Réessayez dans quelques minutes.'
+  blocked: 'Vous ne pouvez pas envoyer de message à ce joueur.'

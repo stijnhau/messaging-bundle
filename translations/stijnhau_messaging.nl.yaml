@@ -1,0 +1,7 @@
+error:
+  to_self: 'Je kunt jezelf geen bericht sturen.'
+  empty_fields: 'Vul een onderwerp en een bericht in.'
+  subject_too_long: 'Dat onderwerp is te lang.'
+  body_too_long: 'Dat bericht is te lang.'
+  sending_too_fast: 'Je stuurt te snel berichten. Probeer het over een paar minuten opnieuw.'
+  blocked: 'Je kunt deze speler geen bericht sturen.'
