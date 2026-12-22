@@ -5,3 +5,4 @@ error:
   body_too_long: 'Dat bericht is te lang.'
   sending_too_fast: 'Je stuurt te snel berichten. Probeer het over een paar minuten opnieuw.'
   blocked: 'Je kunt deze speler geen bericht sturen.'
+  block_self: 'Je kunt jezelf niet blokkeren.'

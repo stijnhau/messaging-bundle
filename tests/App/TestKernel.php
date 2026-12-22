@@ -8,6 +8,8 @@ use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Stijnhau\MessagingBundle\Query\MailboxReader;
 use Stijnhau\MessagingBundle\Service\Mailbox;
 use Stijnhau\MessagingBundle\StijnhauMessagingBundle;
+use Stijnhau\MessagingBundle\Service\BlockList;
+use Stijnhau\MessagingBundle\Tests\App\Entity\Block;
 use Stijnhau\MessagingBundle\Tests\App\Entity\Message;
 use Stijnhau\MessagingBundle\Tests\App\Entity\User;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -19,6 +21,11 @@ use Symfony\Component\HttpKernel\Kernel;
 final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
+
+    public function __construct(string $environment, bool $debug, private readonly bool $bothWays = true)
+    {
+        parent::__construct($environment, $debug);
+    }
 
     public function registerBundles(): iterable
     {
@@ -34,7 +41,7 @@ final class TestKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/stijnhau_messaging_bundle_tests/cache';
+        return sys_get_temp_dir().'/stijnhau_messaging_bundle_tests/cache'.($this->bothWays ? '' : '_one_way');
     }
 
     public function getLogDir(): string
@@ -65,12 +72,15 @@ final class TestKernel extends Kernel
             'message_class' => Message::class,
             'per_page' => 2,
             'body_max_length' => 100,
+            'block_class' => Block::class,
+            'block_both_ways' => $this->bothWays,
         ]);
         $services = $container->services();
         $services->set(Guards::class)->public()->autoconfigure();
         // The bundle's services are private and unused here, so they'd be removed.
         $services->alias('test.'.Mailbox::class, Mailbox::class)->public();
         $services->alias('test.'.MailboxReader::class, MailboxReader::class)->public();
+        $services->alias('test.'.BlockList::class, BlockList::class)->public();
         $services->set('clock', MockClock::class)->args(['2026-01-01 12:00:00'])->public();
     }
 }

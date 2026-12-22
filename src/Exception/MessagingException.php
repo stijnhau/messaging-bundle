@@ -55,6 +55,11 @@ final class MessagingException extends \DomainException implements TranslatableI
         return new self('error.blocked');
     }
 
+    public static function blockSelf(): self
+    {
+        return new self('error.block_self');
+    }
+
     public function getKey(): string
     {
         return $this->getMessage();

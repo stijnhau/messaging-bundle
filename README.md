@@ -1,7 +1,7 @@
 # stijnhau/messaging-bundle
 
 Private messages between users for Symfony apps: inbox and sent box, read state,
-each side deleting its own copy, and moderators removing a message. Shared by
+each side deleting its own copy, moderators removing a message, and users blocking each other. Shared by
 CityWars, Crime-Life and F1Manager.
 
 | Piece | What it does |
@@ -9,10 +9,10 @@ CityWars, Crime-Life and F1Manager.
 | `Model\AbstractMessage` | Doctrine mapped superclass: sender, recipient, subject, body (sanitized HTML), sent/read, deleted by sender/recipient, removed, in reply to. The app maps a concrete subclass with any class and table name, and may add columns, indexes or `#[ORM\AttributeOverrides]`. |
 | `Service\Mailbox` | `send()`, `open()` (marks it read for the recipient), `delete()` (one side's copy; purged once both deleted), `remove()` (moderation). |
 | `Query\MailboxReader` | Inbox and sent box a page at a time, unread count, `findVisible()`. `inboxQuery()`/`sentQuery()` return a QueryBuilder you can narrow (a search) before `page()`. |
+| `Model\AbstractBlock`, `Service\BlockList` | Optional: who blocked whom. `block()`, `unblock()`, `hasBlocked()`, `isBlockedEitherWay()`, `blockedBy()`, `blockedIds()`, and `forget()` for a deleted account. |
 | `Service\ContentPolicy` | The subject/body checks plus sanitizing, for system messages the app writes itself. |
 
-Block or ignore lists, mutes and rate limits are app-specific. They plug in as
-send guards. There's no ready-made UI: each app keeps its own pages on top of
+Mutes and rate limits are app-specific. They plug in as send guards. There's no ready-made UI: each app keeps its own pages on top of
 these services.
 
 ## Install
@@ -42,16 +42,37 @@ composer require stijnhau/messaging-bundle
        body_max_length: 4000          # length of the sanitized HTML
        purge_when_deleted_by_both: true
        sanitizer: ~                   # an HtmlSanitizerInterface service id; default: safe elements
+       block_class: ~                 # see Blocking; default: no block list
+       block_both_ways: true
    ```
 
 4. `bin/console make:migration`. The bundle ships no migrations.
 
 Time comes from the `clock` service (symfony/clock), so a `MockClock` drives it in tests.
 
+## Blocking
+
+Map a block entity and set it as `block_class`:
+
+```php
+#[ORM\Entity]
+#[ORM\UniqueConstraint(name: 'uniq_player_block', fields: ['blocker', 'blocked'])]
+class PlayerBlock extends AbstractBlock {}
+```
+
+Messages then stop at a block (`error.blocked`). With `block_both_ways: true`
+neither side can write to the other until the blocker undoes it. With `false` it
+works like an ignore list: only the blocked user can't write.
+
+To refuse in your own words, ask `BlockList` in a send guard of your own; the
+bundle's guard runs after yours. Ask it too for anything else a block should
+stop, such as invitations or attacks. `blockedByQuery()` returns a QueryBuilder
+(`b`, with the blocked user as `other`) for a list in your own order.
+
 ## Hooks
 
-- **Who may send**: implement `Security\SendGuardInterface` (block lists, mutes,
-  rate limits). Every implementation runs before each message. Throw to refuse,
+- **Who may send**: implement `Security\SendGuardInterface` (mutes, bans, rate
+  limits). Every implementation runs before each message. Throw to refuse,
   with a `MessagingException` or your own exception.
 - **Keeping deleted messages**: implement `Security\MessageRetentionInterface`.
   A message both sides deleted stays if any implementation `mustKeep()` it (for

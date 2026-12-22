@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Stijnhau\MessagingBundle;
 
+use Stijnhau\MessagingBundle\Model\AbstractBlock;
 use Stijnhau\MessagingBundle\Model\AbstractMessage;
 use Stijnhau\MessagingBundle\Model\MessageInterface;
 use Stijnhau\MessagingBundle\Model\MessageParticipantInterface;
 use Stijnhau\MessagingBundle\Query\MailboxReader;
+use Stijnhau\MessagingBundle\Security\BlockSendGuard;
 use Stijnhau\MessagingBundle\Security\MessageRetentionInterface;
 use Stijnhau\MessagingBundle\Security\SendGuardInterface;
+use Stijnhau\MessagingBundle\Service\BlockList;
 use Stijnhau\MessagingBundle\Service\ContentPolicy;
 use Stijnhau\MessagingBundle\Service\Mailbox;
 use Stijnhau\MessagingBundle\Service\RichTextSanitizer;
@@ -31,6 +34,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *     body_max_length: 4000                # sanitized HTML length
  *     purge_when_deleted_by_both: true
  *     sanitizer: ~                         # an HtmlSanitizerInterface service id; default: safe elements
+ *     block_class: ~                       # extends AbstractBlock; default: no block list
+ *     block_both_ways: true                # false: only the blocked user can't write
  */
 final class StijnhauMessagingBundle extends AbstractBundle
 {
@@ -48,6 +53,8 @@ final class StijnhauMessagingBundle extends AbstractBundle
                 ->integerNode('body_max_length')->defaultValue(4000)->min(1)->end()
                 ->booleanNode('purge_when_deleted_by_both')->defaultTrue()->end()
                 ->scalarNode('sanitizer')->defaultNull()->end()
+                ->scalarNode('block_class')->defaultNull()->end()
+                ->booleanNode('block_both_ways')->defaultTrue()->end()
             ->end();
     }
 
@@ -85,6 +92,10 @@ final class StijnhauMessagingBundle extends AbstractBundle
             throw new \InvalidArgumentException(\sprintf('stijnhau_messaging.message_class (%s) must extend %s.', $config['message_class'], AbstractMessage::class));
         }
 
+        if (null !== $config['block_class'] && !is_subclass_of($config['block_class'], AbstractBlock::class)) {
+            throw new \InvalidArgumentException(\sprintf('stijnhau_messaging.block_class (%s) must extend %s.', $config['block_class'], AbstractBlock::class));
+        }
+
         $builder->registerForAutoconfiguration(SendGuardInterface::class)->addTag('stijnhau_messaging.send_guard');
         $builder->registerForAutoconfiguration(MessageRetentionInterface::class)->addTag('stijnhau_messaging.retention');
 
@@ -99,6 +110,14 @@ final class StijnhauMessagingBundle extends AbstractBundle
 
         $services->set(MailboxReader::class)
             ->args([service('doctrine.orm.entity_manager'), $config['message_class'], $config['per_page']]);
+
+        if (null !== $config['block_class']) {
+            $services->set(BlockList::class)
+                ->args([service('doctrine.orm.entity_manager'), service('clock'), $config['block_class']]);
+            $services->set(BlockSendGuard::class)
+                ->args([service(BlockList::class), $config['block_both_ways']])
+                ->tag('stijnhau_messaging.send_guard', ['priority' => -100]);
+        }
 
         $services->set(Mailbox::class)
             ->args([
