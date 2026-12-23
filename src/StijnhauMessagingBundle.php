@@ -11,6 +11,7 @@ use Stijnhau\MessagingBundle\Model\MessageParticipantInterface;
 use Stijnhau\MessagingBundle\Query\MailboxReader;
 use Stijnhau\MessagingBundle\Security\BlockSendGuard;
 use Stijnhau\MessagingBundle\Security\MessageRetentionInterface;
+use Stijnhau\MessagingBundle\Security\RateLimitSendGuard;
 use Stijnhau\MessagingBundle\Security\SendGuardInterface;
 use Stijnhau\MessagingBundle\Service\BlockList;
 use Stijnhau\MessagingBundle\Service\ContentPolicy;
@@ -36,6 +37,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *     sanitizer: ~                         # an HtmlSanitizerInterface service id; default: safe elements
  *     block_class: ~                       # extends AbstractBlock; default: no block list
  *     block_both_ways: true                # false: only the blocked user can't write
+ *     limiter: ~                           # a framework.rate_limiter name: messages sent per user
  */
 final class StijnhauMessagingBundle extends AbstractBundle
 {
@@ -55,6 +57,7 @@ final class StijnhauMessagingBundle extends AbstractBundle
                 ->scalarNode('sanitizer')->defaultNull()->end()
                 ->scalarNode('block_class')->defaultNull()->end()
                 ->booleanNode('block_both_ways')->defaultTrue()->end()
+                ->scalarNode('limiter')->defaultNull()->end()
             ->end();
     }
 
@@ -117,6 +120,12 @@ final class StijnhauMessagingBundle extends AbstractBundle
             $services->set(BlockSendGuard::class)
                 ->args([service(BlockList::class), $config['block_both_ways']])
                 ->tag('stijnhau_messaging.send_guard', ['priority' => -100]);
+        }
+
+        if (null !== $config['limiter']) {
+            $services->set(RateLimitSendGuard::class)
+                ->args([service('limiter.'.$config['limiter'])])
+                ->tag('stijnhau_messaging.send_guard', ['priority' => -200]);
         }
 
         $services->set(Mailbox::class)

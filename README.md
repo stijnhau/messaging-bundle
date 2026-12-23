@@ -12,7 +12,7 @@ CityWars, Crime-Life and F1Manager.
 | `Model\AbstractBlock`, `Service\BlockList` | Optional: who blocked whom. `block()`, `unblock()`, `hasBlocked()`, `isBlockedEitherWay()`, `blockedBy()`, `blockedIds()`, and `forget()` for a deleted account. |
 | `Service\ContentPolicy` | The subject/body checks plus sanitizing, for system messages the app writes itself. |
 
-Mutes and rate limits are app-specific. They plug in as send guards. There's no ready-made UI: each app keeps its own pages on top of
+Mutes are app-specific. They plug in as send guards. There's no ready-made UI: each app keeps its own pages on top of
 these services.
 
 ## Install
@@ -44,6 +44,7 @@ composer require stijnhau/messaging-bundle
        sanitizer: ~                   # an HtmlSanitizerInterface service id; default: safe elements
        block_class: ~                 # see Blocking; default: no block list
        block_both_ways: true
+       limiter: ~                     # see Rate limit; default: none
    ```
 
 4. `bin/console make:migration`. The bundle ships no migrations.
@@ -69,10 +70,29 @@ bundle's guard runs after yours. Ask it too for anything else a block should
 stop, such as invitations or attacks. `blockedByQuery()` returns a QueryBuilder
 (`b`, with the blocked user as `other`) for a list in your own order.
 
+## Rate limit
+
+Name a `framework.rate_limiter` to limit how often each user may send:
+
+```yaml
+# config/packages/rate_limiter.yaml
+framework:
+    rate_limiter:
+        message_send: { policy: sliding_window, limit: 20, interval: '10 minutes' }
+
+# config/packages/stijnhau_messaging.yaml
+stijnhau_messaging:
+    limiter: message_send
+```
+
+Sending too fast throws `MessagingException::sendingTooFast()` (`error.sending_too_fast`).
+The limit is checked last, so a message refused by another guard or a block doesn't
+count. Needs `symfony/rate-limiter`.
+
 ## Hooks
 
-- **Who may send**: implement `Security\SendGuardInterface` (mutes, bans, rate
-  limits). Every implementation runs before each message. Throw to refuse,
+- **Who may send**: implement `Security\SendGuardInterface` (mutes, bans).
+  Every implementation runs before each message. Throw to refuse,
   with a `MessagingException` or your own exception.
 - **Keeping deleted messages**: implement `Security\MessageRetentionInterface`.
   A message both sides deleted stays if any implementation `mustKeep()` it (for

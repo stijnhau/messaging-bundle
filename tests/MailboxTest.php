@@ -10,6 +10,7 @@ use Stijnhau\MessagingBundle\Event\MessageSentEvent;
 use Stijnhau\MessagingBundle\Exception\MessagingException;
 use Stijnhau\MessagingBundle\Model\AbstractMessage;
 use Stijnhau\MessagingBundle\Query\MailboxReader;
+use Stijnhau\MessagingBundle\Service\BlockList;
 use Stijnhau\MessagingBundle\Service\Mailbox;
 use Stijnhau\MessagingBundle\Tests\App\Entity\Message;
 use Stijnhau\MessagingBundle\Tests\App\Entity\User;
@@ -77,6 +78,29 @@ final class MailboxTest extends KernelTestCase
             }
         }
         self::assertSame(0, $this->em->getRepository(Message::class)->count([]));
+    }
+
+    public function testSendingTooFastIsRefusedPerUserButRefusedMessagesDoNotCount(): void
+    {
+        [$alice, $bob, $carol] = $this->users('alice', 'bob', 'carol');
+        self::getContainer()->get('test.'.BlockList::class)->block($carol, $alice);
+        for ($i = 0; $i < 25; ++$i) {
+            try {
+                $this->mailbox()->send($alice, $carol, 'S', 'b');
+                self::fail('Expected a refusal.');
+            } catch (MessagingException $e) {
+                self::assertSame('error.blocked', $e->getKey());
+            }
+        }
+
+        // The limit in TestKernel.
+        for ($i = 0; $i < 20; ++$i) {
+            $this->mailbox()->send($alice, $bob, 'S', 'b');
+        }
+        $this->mailbox()->send($bob, $alice, 'S', 'b');
+
+        $this->expectExceptionObject(MessagingException::sendingTooFast());
+        $this->mailbox()->send($alice, $bob, 'One too many', 'b');
     }
 
     public function testOnlyTheRecipientMarksItReadAndPagesAreClamped(): void

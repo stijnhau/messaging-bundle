@@ -17,6 +17,7 @@ use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
 final class TestKernel extends Kernel
 {
@@ -57,6 +58,7 @@ final class TestKernel extends Kernel
             'http_method_override' => false,
             'translator' => ['fallbacks' => ['en']],
             'default_locale' => 'en',
+            'rate_limiter' => ['sending' => ['policy' => 'fixed_window', 'limit' => 20, 'interval' => '1 hour', 'lock_factory' => null, 'storage_service' => InMemoryStorage::class]],
         ]);
         $container->extension('doctrine', [
             'dbal' => ['url' => 'sqlite:///:memory:'],
@@ -74,9 +76,12 @@ final class TestKernel extends Kernel
             'body_max_length' => 100,
             'block_class' => Block::class,
             'block_both_ways' => $this->bothWays,
+            // The one-way variant also covers the default: no limit.
+            'limiter' => $this->bothWays ? 'sending' : null,
         ]);
         $services = $container->services();
         $services->set(Guards::class)->public()->autoconfigure();
+        $services->set(InMemoryStorage::class);
         // The bundle's services are private and unused here, so they'd be removed.
         $services->alias('test.'.Mailbox::class, Mailbox::class)->public();
         $services->alias('test.'.MailboxReader::class, MailboxReader::class)->public();
